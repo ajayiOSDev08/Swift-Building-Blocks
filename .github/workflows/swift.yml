@@ -1,0 +1,27 @@
+name: Swift CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    name: Build and Test
+    runs-on: macos-latest
+
+    defaults:
+      run:
+        working-directory: 01-Swift-Basics/01-Let-Vs-Var
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Swift version
+        run: swift --version
+
+      - name: Build Swift package
+        run: swift build
+
+      - name: Run tests
+        run: swift test
