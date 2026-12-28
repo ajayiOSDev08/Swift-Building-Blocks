@@ -9,19 +9,24 @@ jobs:
     name: Build and Test
     runs-on: macos-latest
 
-    defaults:
-      run:
-        working-directory: 01-Swift-Basics/01-Let-Vs-Var
+    strategy:
+      matrix:
+        package:
+          - 01-Swift-Basics/01-Let-Vs-Var
+          - 01-Swift-Basics/02-Data-Types
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
-          
+
       - name: Check Swift version
         run: swift --version
 
       - name: Build Swift package
+        working-directory: ${{ matrix.package }}
         run: swift build
 
       - name: Run tests
+        working-directory: ${{ matrix.package }}
         run: swift test
+        
