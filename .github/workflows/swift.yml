@@ -1,0 +1,64 @@
+name: Swift CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feature/**"
+
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  discover-packages:
+    name: Discover Swift Packages
+    runs-on: macos-latest
+
+    outputs:
+      packages: ${{ steps.find-packages.outputs.packages }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Find Swift packages
+        id: find-packages
+        shell: bash
+        run: |
+          packages=$(find . -name Package.swift \
+            -not -path './.build/*' \
+            -not -path './.git/*' \
+            -not -path './.swiftpm/*' \
+            -exec dirname {} \; | sort | jq -R -s -c 'split("\n")[:-1]')
+
+          echo "packages=$packages" >> "$GITHUB_OUTPUT"
+          echo "Discovered packages: $packages"
+
+  build-and-test:
+    name: Build and Test - ${{ matrix.package }}
+    needs: discover-packages
+    runs-on: macos-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJson(needs.discover-packages.outputs.packages) }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up latest Swift
+        uses: swift-actions/setup-swift@v3
+
+      - name: Check Swift version
+        run: swift --version
+
+      - name: Build Swift package
+        working-directory: ${{ github.workspace }}/${{ matrix.package }}
+        run: swift build
+
+      - name: Run Swift tests
+        working-directory: ${{ github.workspace }}/${{ matrix.package }}
+        run: swift test
