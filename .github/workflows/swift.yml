@@ -32,6 +32,11 @@ jobs:
             -not -path './.swiftpm/*' \
             -exec dirname {} \; | sort | jq -R -s -c 'split("\n")[:-1]')
 
+          if [ "$packages" = "[]" ]; then
+            echo "No Swift packages found."
+            exit 1
+          fi
+
           echo "packages=$packages" >> "$GITHUB_OUTPUT"
           echo "Discovered packages: $packages"
 
@@ -48,9 +53,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
-
-      - name: Set up latest Swift
-        uses: swift-actions/setup-swift@v3
 
       - name: Check Swift version
         run: swift --version
