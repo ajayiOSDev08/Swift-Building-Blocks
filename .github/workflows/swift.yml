@@ -2,31 +2,64 @@ name: Swift CI
 
 on:
   push:
+    branches:
+      - main
+      - "feature/**"
   pull_request:
+    branches:
+      - main
 
 jobs:
-  build-and-test:
-    name: Build and Test
+  discover-packages:
+    name: Discover Swift Packages
     runs-on: macos-15-intel
-    
-    strategy:
-      matrix:
-        package:
-          - 01-Swift-Basics/01-Let-Vs-Var
-          - 01-Swift-Basics/02-Data-Types
+
+    outputs:
+      packages: ${{ steps.find-packages.outputs.packages }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
 
+      - name: Find Swift packages
+        id: find-packages
+        shell: bash
+        run: |
+          packages=$(find . -name Package.swift \
+            -not -path './.build/*' \
+            -not -path './.git/*' \
+            -not -path './.swiftpm/*' \
+            -exec dirname {} \; | sort | jq -R -s -c 'split("\n")[:-1]')
+
+          echo "packages=$packages" >> "$GITHUB_OUTPUT"
+          echo "Discovered packages: $packages"
+
+  build-and-test:
+    name: Build and Test - ${{ matrix.package }}
+    needs: discover-packages
+    runs-on: macos-15-intel
+
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJson(needs.discover-packages.outputs.packages) }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Swift
+        uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.3"
+
       - name: Check Swift version
         run: swift --version
 
       - name: Build Swift package
-        working-directory: ${{ matrix.package }}
+        working-directory: ${{ github.workspace }}/${{ matrix.package }}
         run: swift build
 
-      - name: Run tests
-        working-directory: ${{ matrix.package }}
+      - name: Run Swift tests
+        working-directory: ${{ github.workspace }}/${{ matrix.package }}
         run: swift test
-        
