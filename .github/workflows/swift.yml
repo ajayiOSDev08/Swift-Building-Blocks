@@ -4,63 +4,192 @@ on:
   push:
     branches:
       - main
-      - "feature/**"
+    paths:
+      - "01-Swift-Basics/**"
+      - "!01-Swift-Basics/**/README.md"
+      - ".github/workflows/swift.yml"
+      - "**/Package.swift"
 
   pull_request:
     branches:
       - main
+    paths:
+      - "01-Swift-Basics/**"
+      - "!01-Swift-Basics/**/README.md"
+      - ".github/workflows/swift.yml"
+      - "**/Package.swift"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: swift-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   discover-packages:
-    name: Discover Swift Packages
-    runs-on: macos-latest
+    name: Discover affected Swift packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     outputs:
-      packages: ${{ steps.find-packages.outputs.packages }}
+      packages: ${{ steps.discover.outputs.packages }}
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
+      - name: Checkout repository history
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
-      - name: Find Swift packages
-        id: find-packages
+      - name: Discover affected packages
+        id: discover
         shell: bash
-        run: |
-          packages=$(find . -name Package.swift \
-            -not -path './.build/*' \
-            -not -path './.git/*' \
-            -not -path './.swiftpm/*' \
-            -exec dirname {} \; | sort | jq -R -s -c 'split("\n")[:-1]')
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
 
-          if [ "$packages" = "[]" ]; then
-            echo "No Swift packages found."
-            exit 1
+        run: |
+          set -euo pipefail
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            broad_validation=true
+
+          elif [[ "$EVENT_NAME" == "pull_request" ]]; then
+            base_sha="$BASE_SHA"
+            head_sha="$HEAD_SHA"
+
+            if ! git cat-file -e "${base_sha}^{commit}" 2>/dev/null; then
+              git fetch origin "$base_sha"
+            fi
+
+            changed_files=$(git diff --no-renames --name-only "$base_sha" "$head_sha")
+            broad_validation=false
+
+          else
+            head_sha="${GITHUB_SHA}"
+
+            if [[ "$BEFORE_SHA" =~ ^0+$ ]] || ! git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+              empty_tree=$(git hash-object -t tree --stdin </dev/null)
+              changed_files=$(git diff --no-renames --name-only "$empty_tree" "$head_sha")
+            else
+              changed_files=$(git diff --no-renames --name-only "$BEFORE_SHA" "$head_sha")
+            fi
+
+            broad_validation=false
           fi
 
-          echo "packages=$packages" >> "$GITHUB_OUTPUT"
-          echo "Discovered packages: $packages"
+          if [[ "$broad_validation" == "true" ]]; then
+            packages=$(find 01-Swift-Basics -name Package.swift \
+              -not -path '*/.build/*' \
+              -not -path '*/.swiftpm/*' \
+              -exec dirname {} \; | sort)
+
+          else
+            packages=""
+
+            add_package() {
+              if [[ -n "$packages" ]]; then
+                packages+=$'\n'
+              fi
+
+              packages+="$1"
+            }
+
+            while IFS= read -r file; do
+              case "$file" in
+                .github/workflows/swift.yml)
+                  add_package __BROAD__
+                  ;;
+
+                Package.swift|*/Package.swift)
+                  case "$file" in
+                    01-Swift-Basics/*)
+                      if [[ -f "$file" ]]; then
+                        add_package "$(dirname "$file")"
+                      else
+                        add_package __BROAD__
+                      fi
+                      ;;
+                    *)
+                      add_package __BROAD__
+                      ;;
+                  esac
+                  ;;
+
+                01-Swift-Basics/*)
+                  case "$file" in
+                    */README.md)
+                      ;;
+
+                    *)
+                      package_dir=$(dirname "$file")
+
+                      while [[ "$package_dir" == "01-Swift-Basics" || "$package_dir" == 01-Swift-Basics/* ]]; do
+                        if [[ -f "$package_dir/Package.swift" ]]; then
+                          add_package "$package_dir"
+                          break
+                        fi
+
+                        if [[ "$package_dir" == "01-Swift-Basics" ]]; then
+                          add_package __BROAD__
+                          break
+                        fi
+
+                        package_dir=$(dirname "$package_dir")
+                      done
+                      ;;
+                  esac
+                  ;;
+              esac
+            done <<< "$changed_files"
+
+            packages=$(printf '%s\n' "$packages" | sed '/^$/d' | sort -u)
+
+            if grep -qx '__BROAD__' <<< "$packages"; then
+              packages=$(find 01-Swift-Basics -name Package.swift \
+                -not -path '*/.build/*' \
+                -not -path '*/.swiftpm/*' \
+                -exec dirname {} \; | sort)
+            fi
+          fi
+
+          packages_json=$(printf '%s\n' "$packages" |
+            sed '/^$/d' |
+            jq -R -s -c 'split("\n")[:-1]')
+
+          echo "packages=$packages_json" >> "$GITHUB_OUTPUT"
+          echo "Affected packages: $packages_json"
 
   build-and-test:
-    name: Build and Test - ${{ matrix.package }}
+    name: Build and test - ${{ matrix.package }}
     needs: discover-packages
+
+    if: ${{ needs.discover-packages.outputs.packages != '[]' }}
+
     runs-on: macos-latest
+    timeout-minutes: 30
 
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix:
         package: ${{ fromJson(needs.discover-packages.outputs.packages) }}
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
-      - name: Check Swift version
+      - name: Show Swift toolchain
         run: swift --version
 
-      - name: Build Swift package
+      - name: Build package
         working-directory: ${{ github.workspace }}/${{ matrix.package }}
         run: swift build
 
-      - name: Run Swift tests
+      - name: Test package
         working-directory: ${{ github.workspace }}/${{ matrix.package }}
         run: swift test
