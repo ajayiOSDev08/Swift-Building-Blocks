@@ -1,71 +1,24 @@
-# Swift Data Types
+# 02 – Data Types
 
 ## Overview
 
-Swift is a strongly typed programming language. Every value has a specific data type that defines what kind of data it can store.
-
-In this module, we explore the fundamental data types in Swift with practical examples and unit tests.
+Swift is strongly typed, so every value has a specific data type that determines how it is stored and which operations it supports.
 
 ## Topics Covered
 
-### 1. Integer (`Int`)
-
-Used to store whole numbers, including positive, negative, and zero values.
-
-Examples:
-- Age
-- Employee count
-- Temperature
-
-### 2. Floating-Point Numbers (`Double` and `Float`)
-
-Used to represent numbers containing decimal values.
-
-- `Double` provides 64-bit floating-point precision.
-- `Float` provides 32-bit floating-point precision.
-
-Examples:
-- Product price
-- Account balance
-- Temperature
-
-### 3. String (`String`)
-
-Used to store text.
-
-Topics:
-- String declaration
-- String interpolation
-- Character count
-- Checking whether a string is empty
-
-### 4. Boolean (`Bool`)
-
-Used to represent logical values: `true` or `false`.
-
-Examples:
-- Login status
-- Access permissions
-- Eligibility conditions
-
-### 5. Character (`Character`)
-
-Used to store a single character, including Unicode characters.
-
-Examples:
-- Grade
-- Initial
-- Currency symbol
+- Integer values with `Int`
+- Floating-point values with `Float` and `Double`
+- Text with `String`
+- Single Unicode scalars with `Character`
+- Logical values with `Bool`
 
 ## Practical Examples
 
-Each topic includes reusable Swift examples implemented using separate files and functions.
+The module separates integer, floating-point, string, Boolean, and character examples into focused reusable enums.
 
 ## Unit Testing
 
-This module uses Swift Testing to validate the expected output of each example.
-
-Run the tests using:
+This module uses Apple's Swift Testing framework to validate values and derived results.
 
 ```bash
 swift test
@@ -73,30 +26,21 @@ swift test
 
 ## Build and Run
 
-Build the package:
-
 ```bash
 swift build
-```
-
-Run the examples:
-
-```bash
 swift run
 ```
 
 ## Interview Questions
 
-1. What are the different data types available in Swift?
+1. What makes Swift a strongly typed language?
 2. What is the difference between `Int` and `Double`?
 3. What is the difference between `Float` and `Double`?
-4. What is the difference between `String` and `Character`?
-5. What is a Boolean data type?
-6. Is Swift a strongly typed language?
-7. What is Unicode in Swift?
+4. How does `String` differ from `Character`?
+5. What values can a `Bool` store?
 
 ## Learning Outcome
 
-Understand Swift's fundamental data types, their purpose, and how to use them in practical application development.
+Use Swift's fundamental data types accurately in practical application code.
 
 **Part of [Swift Building Blocks](../../README.md)**
